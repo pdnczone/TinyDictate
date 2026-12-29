@@ -53,7 +53,7 @@ jobs:
       - run: scripts/download-models.sh
       - run: macos/build.sh --staging
       - run: |
-          lipo -verify_arch arm64 build/TinyDictate.app/Contents/MacOS/TinyDictate
+          lipo build/TinyDictate.app/Contents/MacOS/TinyDictate -verify_arch arm64
           macos/package_dmg.sh
           hdiutil verify dist/TinyDictate-macOS-AppleSilicon.dmg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
