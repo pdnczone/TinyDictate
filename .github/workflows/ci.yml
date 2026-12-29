@@ -1,0 +1,34 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/download-models.sh
+      - run: cargo test --release --locked
+        working-directory: backend
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/download-models.ps1
+      - run: cargo test --release --locked
+        working-directory: backend
+      - run: cargo test --locked
+        working-directory: windows
+      - run: cargo build --release --locked
+        working-directory: windows
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/download-models.sh
+      - run: backend/verify.sh
+      - run: macos/build.sh --staging

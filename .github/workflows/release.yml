@@ -1,0 +1,91 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to package
+        required: true
+        default: v2.0.0
+permissions:
+  contents: read
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - run: ./scripts/download-models.ps1
+      - run: cargo test --locked
+        working-directory: windows
+      - run: cargo build --release --locked
+        working-directory: windows
+      - name: Package portable x64 app
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist
+          Copy-Item windows/target/release/TinyDictate.exe,README.md,NOTICE,LICENSE dist/
+          Copy-Item -Recurse models,assets dist/
+          Compress-Archive -Path dist/* -DestinationPath TinyDictate-Windows-x64.zip
+          Expand-Archive TinyDictate-Windows-x64.zip -DestinationPath verify
+          if (!(Test-Path verify/TinyDictate.exe)) { throw "Missing executable" }
+          foreach ($line in Get-Content scripts/models.sha256) {
+            $hash,$file = $line -split '\s+'
+            if ((Get-FileHash "verify/$file").Hash -ne $hash) { throw "Invalid $file" }
+          }
+          Get-Item dist/TinyDictate.exe,TinyDictate-Windows-x64.zip | Format-Table Name,Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: TinyDictate-Windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - run: scripts/download-models.sh
+      - run: macos/build.sh --staging
+      - run: |
+          lipo -verify_arch arm64 build/TinyDictate.app/Contents/MacOS/TinyDictate
+          macos/package_dmg.sh
+          hdiutil verify dist/TinyDictate-macOS-AppleSilicon.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/TinyDictate-macOS-AppleSilicon.dmg
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish both verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          cd dist
+          files=(TinyDictate-Windows-x64.zip TinyDictate-macOS-AppleSilicon.dmg)
+          sha256sum "${files[@]}" | tee SHA256SUMS
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" SHA256SUMS --clobber
+          else
+            gh release create "$TAG" --verify-tag --title "TinyDictate $TAG" \
+              --notes "Offline Persian and English dictation. Extract the complete Windows ZIP or drag the macOS app into Applications. Both include all five speech models. Windows is unsigned. macOS is ad-hoc signed and not notarized. See the README for setup and shortcuts." \
+              "${files[@]}" SHA256SUMS
+          fi
+          gh release view "$TAG" --json url,assets

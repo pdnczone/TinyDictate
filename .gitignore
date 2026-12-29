@@ -1,0 +1,15 @@
+target/
+models/
+*.tzf
+*.onnx
+*.bin
+*.tpar
+dist/
+build/
+*.dmg
+*.zip
+.DS_Store
+.env*
+history.json
+settings.json
+*.log
