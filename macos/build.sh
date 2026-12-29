@@ -15,7 +15,7 @@ BUNDLE="$WORK/TinyDictate.app"
 mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources/models"
 
 echo "==> Rust Backend"
-(cd "$BACKEND" && MACOSX_DEPLOYMENT_TARGET=13.0 cargo build --locked --offline --release)
+(cd "$BACKEND" && MACOSX_DEPLOYMENT_TARGET=13.0 cargo build --target aarch64-apple-darwin --locked --offline --release)
 
 echo "==> Icon"
 swiftc "$APP_SRC/generate_icon.swift" -o "$WORK/generate_icon"
@@ -23,14 +23,14 @@ swiftc "$APP_SRC/generate_icon.swift" -o "$WORK/generate_icon"
 
 echo "==> Compile"
 swiftc -O \
-  -target "$(uname -m)-apple-macosx13.0" \
+  -target "arm64-apple-macosx13.0" \
   -module-name TinyDictate \
   -import-objc-header "$BACKEND/include/tinydictate_core.h" \
   "$BACKEND/TinyASREngine.swift" "$APP_SRC"/Core/*.swift \
   "$APP_SRC"/UI/*.swift \
   "$APP_SRC/AppDelegate.swift" \
   "$APP_SRC/main.swift" \
-  "$BACKEND/target/release/libtinydictate_core.a" \
+  "$BACKEND/target/aarch64-apple-darwin/release/libtinydictate_core.a" \
   -framework Cocoa \
   -framework SwiftUI \
   -framework AVFoundation \

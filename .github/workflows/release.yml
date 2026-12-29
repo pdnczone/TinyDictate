@@ -45,11 +45,13 @@ jobs:
           if-no-files-found: error
           compression-level: 0
   macos:
-    runs-on: macos-latest
+    # Hosted Apple Silicon capacity can be limited. An Intel Mac can also target arm64.
+    runs-on: ${{ vars.TINYDICTATE_INTEL_BUILDER == 'true' && 'macos-26-intel' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ env.TAG }}
+      - run: rustup target add aarch64-apple-darwin
       - run: scripts/download-models.sh
       - run: macos/build.sh --staging
       - run: |
